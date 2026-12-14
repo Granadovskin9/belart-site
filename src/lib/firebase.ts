@@ -1,6 +1,7 @@
 import { initializeApp, getApps, getApp, type FirebaseApp } from "firebase/app";
 import { getFirestore, type Firestore } from "firebase/firestore";
 import { getAuth, type Auth } from "firebase/auth";
+import { getStorage, type FirebaseStorage } from "firebase/storage";
 
 const firebaseConfig = {
   apiKey:
@@ -25,25 +26,44 @@ const firebaseConfig = {
 let app: FirebaseApp | null = null;
 let db: Firestore | null = null;
 let auth: Auth | null = null;
+let storage: FirebaseStorage | null = null;
+
+function ensureApp(): FirebaseApp | null {
+  if (!app && typeof window !== "undefined" && firebaseConfig.apiKey) {
+    app = getApps().length > 0 ? getApp() : initializeApp(firebaseConfig);
+  }
+  return app;
+}
 
 if (typeof window !== "undefined" && firebaseConfig.apiKey) {
-  app = getApps().length > 0 ? getApp() : initializeApp(firebaseConfig);
-  db = getFirestore(app);
-  auth = getAuth(app);
+  const firebaseApp = ensureApp();
+  if (firebaseApp) {
+    db = getFirestore(firebaseApp);
+    auth = getAuth(firebaseApp);
+    storage = getStorage(firebaseApp);
+  }
 }
 
 export function getFirebaseDb(): Firestore | null {
-  if (!db && typeof window !== "undefined" && firebaseConfig.apiKey) {
-    app = getApps().length > 0 ? getApp() : initializeApp(firebaseConfig);
-    db = getFirestore(app);
+  if (!db) {
+    const firebaseApp = ensureApp();
+    if (firebaseApp) db = getFirestore(firebaseApp);
   }
   return db;
 }
 
 export function getFirebaseAuth(): Auth | null {
-  if (!auth && typeof window !== "undefined" && firebaseConfig.apiKey) {
-    app = getApps().length > 0 ? getApp() : initializeApp(firebaseConfig);
-    auth = getAuth(app);
+  if (!auth) {
+    const firebaseApp = ensureApp();
+    if (firebaseApp) auth = getAuth(firebaseApp);
   }
   return auth;
+}
+
+export function getFirebaseStorage(): FirebaseStorage | null {
+  if (!storage) {
+    const firebaseApp = ensureApp();
+    if (firebaseApp) storage = getStorage(firebaseApp);
+  }
+  return storage;
 }

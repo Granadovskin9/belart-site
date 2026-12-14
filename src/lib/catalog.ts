@@ -4,6 +4,8 @@ export type ProductCategory =
   | "Acessórios & Necessaires"
   | "Coleções Sazonais";
 
+export type ProductStatus = "Disponível" | "Por encomenda" | "Esgotado";
+
 export interface Product {
   id: string;
   nome: string;
@@ -12,9 +14,21 @@ export interface Product {
   categoria: ProductCategory;
   url_imagem: string;
   disponivel: boolean;
+  estado?: ProductStatus;
   criado_em: string | number;
   galeria?: string[];
   detalhes?: string[];
+}
+
+export function getProductStatus(product: Pick<Product, "estado" | "disponivel">): ProductStatus {
+  if (
+    product.estado === "Disponível" ||
+    product.estado === "Por encomenda" ||
+    product.estado === "Esgotado"
+  ) {
+    return product.estado;
+  }
+  return product.disponivel ? "Disponível" : "Por encomenda";
 }
 
 export interface CategoryMeta {

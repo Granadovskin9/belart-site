@@ -11,7 +11,7 @@ import {
   X,
 } from "lucide-react";
 import { InstagramIcon, FacebookIcon } from "@/components/SocialIcons";
-import { collection, getDocs } from "firebase/firestore";
+import { collection, onSnapshot } from "firebase/firestore";
 import { getFirebaseDb } from "@/lib/firebase";
 import {
   CATEGORIES,
@@ -20,7 +20,9 @@ import {
   INSTAGRAM_USER,
   SAMPLE_PRODUCTS,
   WHATSAPP_LOJA,
+  getProductStatus,
   type Product,
+  type ProductStatus,
 } from "@/lib/catalog";
 import OrderModal from "@/components/OrderModal";
 
@@ -38,21 +40,20 @@ export default function BelArtSite() {
   const [mobileMenuOpen, setMobileMenuOpen] = useState<boolean>(false);
 
   useEffect(() => {
-    let active = true;
+    const db = getFirebaseDb();
+    if (!db) {
+      setLoadingProducts(false);
+      return;
+    }
 
-    async function fetchProducts() {
-      try {
-        const db = getFirebaseDb();
-        if (!db) {
-          if (active) setLoadingProducts(false);
-          return;
-        }
-        const snap = await getDocs(collection(db, "products"));
-        if (!active) return;
-
+    const unsubscribe = onSnapshot(
+      collection(db, "products"),
+      (snap) => {
         if (!snap.empty) {
           const loaded: Product[] = snap.docs.map((docSnap) => {
             const data = docSnap.data();
+            const disponivel = Boolean(data.disponivel ?? true);
+            const estado = data.estado as ProductStatus | undefined;
             return {
               id: docSnap.id,
               nome: String(data.nome || "Peça Artesanal"),
@@ -60,7 +61,8 @@ export default function BelArtSite() {
               preco: String(data.preco || "Sob consulta"),
               categoria: data.categoria || "Bebé & Infantil",
               url_imagem: String(data.url_imagem || "/produtos/s3-r3c3.jpg"),
-              disponivel: Boolean(data.disponivel ?? true),
+              disponivel,
+              estado,
               criado_em: data.criado_em || "",
             };
           });
@@ -68,18 +70,18 @@ export default function BelArtSite() {
             String(b.criado_em).localeCompare(String(a.criado_em))
           );
           setProducts(loaded);
+        } else {
+          setProducts(SAMPLE_PRODUCTS);
         }
-      } catch (err) {
+        setLoadingProducts(false);
+      },
+      (err) => {
         console.warn("A usar catálogo de exemplo:", err);
-      } finally {
-        if (active) setLoadingProducts(false);
+        setLoadingProducts(false);
       }
-    }
+    );
 
-    fetchProducts();
-    return () => {
-      active = false;
-    };
+    return () => unsubscribe();
   }, []);
 
   const whatsappDirectUrl = `https://wa.me/${WHATSAPP_LOJA}?text=${encodeURIComponent(
@@ -438,17 +440,22 @@ export default function BelArtSite() {
                               alt={product.nome}
                               className="aspect-[4/5] w-full object-cover transition-transform duration-700 ease-out group-hover:scale-[1.04]"
                             />
-                            <span
-                              className={`absolute left-3 top-3 rounded-full px-3 py-1 text-[11px] font-medium shadow-sm backdrop-blur-sm ${
-                                product.disponivel
+                            {(() => {
+                              const status = getProductStatus(product);
+                              const badgeClass =
+                                status === "Disponível"
                                   ? "bg-[#FAF6F2]/90 text-[#2F5233]"
-                                  : "bg-[#F2DFDB]/95 text-[#7D4235]"
-                              }`}
-                            >
-                              {product.disponivel
-                                ? "Disponível"
-                                : "Por Encomenda"}
-                            </span>
+                                  : status === "Esgotado"
+                                  ? "bg-[#E5E0DA]/95 text-[#5E544D]"
+                                  : "bg-[#F2DFDB]/95 text-[#7D4235]";
+                              return (
+                                <span
+                                  className={`absolute left-3 top-3 rounded-full px-3 py-1 text-[11px] font-medium shadow-sm backdrop-blur-sm ${badgeClass}`}
+                                >
+                                  {status}
+                                </span>
+                              );
+                            })()}
                           </button>
 
                           <div className="mt-4 flex items-start justify-between gap-3">
