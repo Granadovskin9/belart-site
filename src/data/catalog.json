@@ -50,7 +50,7 @@
     "preco": "28€",
     "categoria": "Malas & Mochilas",
     "url_imagem": "/produtos/s3-r2c1.jpg",
-    "disponivel": true,
+    "disponivel": false,
     "criado_em": "2026-01-03T10:00:00.000Z",
     "galeria": [
       "/produtos/s3-r2c1.jpg",
