@@ -68,15 +68,3 @@ export function getBase64ByteLength(dataUrl: string): number {
   const base64 = dataUrl.split(",")[1] || dataUrl;
   return Math.ceil((base64.length * 3) / 4);
 }
-
-export function dataUrlToBlob(dataUrl: string): Blob {
-  const [header, base64] = dataUrl.split(",");
-  const mimeMatch = header.match(/:(.*?);/);
-  const mime = mimeMatch ? mimeMatch[1] : "image/jpeg";
-  const binary = atob(base64);
-  const bytes = new Uint8Array(binary.length);
-  for (let i = 0; i < binary.length; i++) {
-    bytes[i] = binary.charCodeAt(i);
-  }
-  return new Blob([bytes], { type: mime });
-}

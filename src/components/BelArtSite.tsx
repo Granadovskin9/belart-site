@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useState } from "react";
 import {
   ArrowRight,
   Heart,
@@ -11,18 +11,14 @@ import {
   X,
 } from "lucide-react";
 import { InstagramIcon, FacebookIcon } from "@/components/SocialIcons";
-import { collection, onSnapshot } from "firebase/firestore";
-import { getFirebaseDb } from "@/lib/firebase";
 import {
   CATEGORIES,
   FACEBOOK_URL,
+  INITIAL_PRODUCTS,
   INSTAGRAM_URL,
   INSTAGRAM_USER,
-  SAMPLE_PRODUCTS,
   WHATSAPP_LOJA,
-  getProductStatus,
   type Product,
-  type ProductStatus,
 } from "@/lib/catalog";
 import OrderModal from "@/components/OrderModal";
 
@@ -34,55 +30,9 @@ const INSTAGRAM_GALLERY = [
 ];
 
 export default function BelArtSite() {
-  const [products, setProducts] = useState<Product[]>(SAMPLE_PRODUCTS);
-  const [loadingProducts, setLoadingProducts] = useState<boolean>(true);
+  const products = INITIAL_PRODUCTS;
   const [selectedProduct, setSelectedProduct] = useState<Product | null>(null);
   const [mobileMenuOpen, setMobileMenuOpen] = useState<boolean>(false);
-
-  useEffect(() => {
-    const db = getFirebaseDb();
-    if (!db) {
-      setLoadingProducts(false);
-      return;
-    }
-
-    const unsubscribe = onSnapshot(
-      collection(db, "products"),
-      (snap) => {
-        if (!snap.empty) {
-          const loaded: Product[] = snap.docs.map((docSnap) => {
-            const data = docSnap.data();
-            const disponivel = Boolean(data.disponivel ?? true);
-            const estado = data.estado as ProductStatus | undefined;
-            return {
-              id: docSnap.id,
-              nome: String(data.nome || "Peça Artesanal"),
-              descricao: String(data.descricao || ""),
-              preco: String(data.preco || "Sob consulta"),
-              categoria: data.categoria || "Bebé & Infantil",
-              url_imagem: String(data.url_imagem || "/produtos/s3-r3c3.jpg"),
-              disponivel,
-              estado,
-              criado_em: data.criado_em || "",
-            };
-          });
-          loaded.sort((a, b) =>
-            String(b.criado_em).localeCompare(String(a.criado_em))
-          );
-          setProducts(loaded);
-        } else {
-          setProducts(SAMPLE_PRODUCTS);
-        }
-        setLoadingProducts(false);
-      },
-      (err) => {
-        console.warn("A usar catálogo de exemplo:", err);
-        setLoadingProducts(false);
-      }
-    );
-
-    return () => unsubscribe();
-  }, []);
 
   const whatsappDirectUrl = `https://wa.me/${WHATSAPP_LOJA}?text=${encodeURIComponent(
     "Olá Anabela! Gostaria de saber mais informações sobre as peças da Bel'Art."
@@ -96,14 +46,14 @@ export default function BelArtSite() {
           <a href="#top" className="group flex items-center gap-3">
             <img
               src="/logo.jpg"
-              alt="Bel'Art - Feito à mão com coração"
+              alt="Logotipo Bel'Art"
               className="h-11 w-11 rounded-full border border-[#E3DDD3] object-cover shadow-sm"
             />
             <div className="flex flex-col">
               <span className="font-display text-xl leading-none tracking-tight text-[#2C2420]">
                 Bel&apos;Art
               </span>
-              <span className="mt-1 text-[9px] uppercase tracking-[0.3em] text-[#756C64]">
+              <span className="mt-1 text-[9px] uppercase tracking-[0.28em] text-[#756C64]">
                 por Anabela Correia
               </span>
             </div>
@@ -401,12 +351,6 @@ export default function BelArtSite() {
             </p>
           </div>
 
-          {loadingProducts && (
-            <p className="mt-6 text-xs uppercase tracking-[0.22em] text-[#756C64]">
-              A atualizar catálogo...
-            </p>
-          )}
-
           <div className="mt-14 space-y-20">
             {CATEGORIES.map((category) => {
               const items = products.filter(
@@ -447,22 +391,17 @@ export default function BelArtSite() {
                               alt={product.nome}
                               className="aspect-[4/5] w-full object-cover transition-transform duration-700 ease-out group-hover:scale-[1.04]"
                             />
-                            {(() => {
-                              const status = getProductStatus(product);
-                              const badgeClass =
-                                status === "Disponível"
+                            <span
+                              className={`absolute left-3 top-3 rounded-full px-3 py-1 text-[11px] font-medium shadow-sm backdrop-blur-sm ${
+                                product.disponivel
                                   ? "bg-[#FAF6F2]/90 text-[#2F5233]"
-                                  : status === "Esgotado"
-                                  ? "bg-[#E5E0DA]/95 text-[#5E544D]"
-                                  : "bg-[#F2DFDB]/95 text-[#7D4235]";
-                              return (
-                                <span
-                                  className={`absolute left-3 top-3 rounded-full px-3 py-1 text-[11px] font-medium shadow-sm backdrop-blur-sm ${badgeClass}`}
-                                >
-                                  {status}
-                                </span>
-                              );
-                            })()}
+                                  : "bg-[#F2DFDB]/95 text-[#7D4235]"
+                              }`}
+                            >
+                              {product.disponivel
+                                ? "Disponível"
+                                : "Por Encomenda"}
+                            </span>
                           </button>
 
                           <div className="mt-4 flex items-start justify-between gap-3">
@@ -637,11 +576,11 @@ export default function BelArtSite() {
         <div className="mx-auto max-w-6xl px-6">
           <div className="grid grid-cols-1 gap-10 md:grid-cols-12">
             <div className="md:col-span-5">
-              <div className="flex items-center gap-3.5">
+              <div className="flex items-center gap-3">
                 <img
                   src="/logo.jpg"
-                  alt="Bel'Art - Feito à mão com coração"
-                  className="h-14 w-14 rounded-full border border-[#E3DDD3] object-cover shadow-sm"
+                  alt="Logotipo Bel'Art"
+                  className="h-12 w-12 rounded-full border border-[#E3DDD3] object-cover"
                 />
                 <div>
                   <div className="font-display text-xl text-[#2C2420]">
@@ -736,6 +675,7 @@ export default function BelArtSite() {
       </footer>
 
       <OrderModal
+        key={selectedProduct?.id ?? "closed"}
         product={selectedProduct}
         onClose={() => setSelectedProduct(null)}
       />

@@ -4,7 +4,6 @@ import React, { useState, useEffect } from "react";
 import { X, Check, MessageCircle } from "lucide-react";
 import { InstagramIcon, FacebookIcon } from "@/components/SocialIcons";
 import {
-  getProductStatus,
   type Product,
   WHATSAPP_LOJA,
   INSTAGRAM_URL,
@@ -17,17 +16,11 @@ interface OrderModalProps {
 }
 
 export default function OrderModal({ product, onClose }: OrderModalProps) {
-  const [selectedPhoto, setSelectedPhoto] = useState<string>("");
+  const [selectedPhoto, setSelectedPhoto] = useState<string>(
+    product?.url_imagem || ""
+  );
   const [customNote, setCustomNote] = useState<string>("");
   const [copiedNotice, setCopiedNotice] = useState<string | null>(null);
-
-  useEffect(() => {
-    if (product) {
-      setSelectedPhoto(product.url_imagem);
-      setCustomNote("");
-      setCopiedNotice(null);
-    }
-  }, [product]);
 
   useEffect(() => {
     if (!product) return;
@@ -140,22 +133,15 @@ export default function OrderModal({ product, onClose }: OrderModalProps) {
               <span className="text-[10px] font-medium uppercase tracking-[0.28em] text-[#9B533C]">
                 {product.categoria}
               </span>
-              {(() => {
-                const status = getProductStatus(product);
-                const badgeClass =
-                  status === "Disponível"
+              <span
+                className={`rounded-full px-2.5 py-0.5 text-[11px] font-medium ${
+                  product.disponivel
                     ? "bg-[#E4EDE4] text-[#2F5233]"
-                    : status === "Esgotado"
-                    ? "bg-[#E5E0DA] text-[#5E544D]"
-                    : "bg-[#F2DFDB] text-[#7D4235]";
-                return (
-                  <span
-                    className={`rounded-full px-2.5 py-0.5 text-[11px] font-medium ${badgeClass}`}
-                  >
-                    {status}
-                  </span>
-                );
-              })()}
+                    : "bg-[#F2DFDB] text-[#7D4235]"
+                }`}
+              >
+                {product.disponivel ? "Disponível" : "Por Encomenda"}
+              </span>
             </div>
 
             <h3

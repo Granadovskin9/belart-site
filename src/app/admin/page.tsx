@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useCallback, useEffect, useRef, useState } from "react";
+import React, { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import {
   onAuthStateChanged,
@@ -9,49 +9,37 @@ import {
   type User,
 } from "firebase/auth";
 import {
-  addDoc,
-  collection,
-  deleteDoc,
-  doc,
-  onSnapshot,
-  updateDoc,
-} from "firebase/firestore";
-import { getDownloadURL, ref, uploadBytes } from "firebase/storage";
-import {
   ArrowLeft,
   CheckCircle2,
   Edit3,
   ImagePlus,
+  KeyRound,
   Loader2,
   LogOut,
   Plus,
-  Sparkles,
+  RefreshCw,
   Trash2,
 } from "lucide-react";
-import {
-  getFirebaseAuth,
-  getFirebaseDb,
-  getFirebaseStorage,
-} from "@/lib/firebase";
+import { getFirebaseAuth } from "@/lib/firebase";
 import {
   CATEGORIES,
-  SAMPLE_PRODUCTS,
-  getProductStatus,
+  INITIAL_PRODUCTS,
   type Product,
   type ProductCategory,
-  type ProductStatus,
 } from "@/lib/catalog";
 import {
   compressImageToBase64,
-  dataUrlToBlob,
   getBase64ByteLength,
 } from "@/lib/image-utils";
-
-const STATUS_OPTIONS: ProductStatus[] = [
-  "Disponível",
-  "Por encomenda",
-  "Esgotado",
-];
+import {
+  clearStoredGitHubToken,
+  fetchCatalogFromGitHub,
+  getStoredGitHubToken,
+  saveCatalogToGitHub,
+  setStoredGitHubToken,
+  slugifyFilename,
+  uploadImageToGitHub,
+} from "@/lib/github-catalog";
 
 export default function AdminPage() {
   const [user, setUser] = useState<User | null>(null);
@@ -63,12 +51,17 @@ export default function AdminPage() {
   const [authError, setAuthError] = useState<string | null>(null);
   const [signingIn, setSigningIn] = useState(false);
 
+  // GitHub PAT state
+  const [githubToken, setGithubToken] = useState("");
+  const [tokenInput, setTokenInput] = useState("");
+  const [showTokenPrompt, setShowTokenPrompt] = useState(false);
+
   // Products state
-  const [products, setProducts] = useState<Product[]>([]);
+  const [products, setProducts] = useState<Product[]>(INITIAL_PRODUCTS);
+  const [catalogSha, setCatalogSha] = useState<string>("");
   const [loadingProducts, setLoadingProducts] = useState(false);
   const [feedback, setFeedback] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
-  const didAutoSeedRef = useRef(false);
 
   // Product form state
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -77,105 +70,57 @@ export default function AdminPage() {
     useState<ProductCategory>("Bebé & Infantil");
   const [preco, setPreco] = useState("");
   const [descricao, setDescricao] = useState("");
-  const [estado, setEstado] = useState<ProductStatus>("Disponível");
+  const [disponivel, setDisponivel] = useState(true);
   const [urlImagem, setUrlImagem] = useState("");
-  const [imageInfo, setImageInfo] = useState<string | null>(null);
-  const [uploadingImage, setUploadingImage] = useState(false);
+  const [pendingBase64Image, setPendingBase64Image] = useState<string | null>(
+    null
+  );
+  const [imageSizeKb, setImageSizeKb] = useState<number | null>(null);
+  const [compressing, setCompressing] = useState(false);
   const [saving, setSaving] = useState(false);
+
+  const syncFromGitHub = useCallback(async (token?: string) => {
+    setLoadingProducts(true);
+    setErrorMsg(null);
+    try {
+      const { products: remoteProducts, sha } = await fetchCatalogFromGitHub(
+        token || undefined
+      );
+      setProducts(remoteProducts);
+      setCatalogSha(sha);
+    } catch (err) {
+      console.warn("A usar catálogo local:", err);
+      setProducts(INITIAL_PRODUCTS);
+    } finally {
+      setLoadingProducts(false);
+    }
+  }, []);
 
   useEffect(() => {
     const auth = getFirebaseAuth();
     if (!auth) {
-      setAuthLoading(false);
+      queueMicrotask(() => setAuthLoading(false));
       return;
     }
     const unsubscribe = onAuthStateChanged(auth, (currentUser) => {
       setUser(currentUser);
       setAuthLoading(false);
+      const storedToken = getStoredGitHubToken();
+      setGithubToken(storedToken);
+      if (currentUser) {
+        fetchCatalogFromGitHub(storedToken || undefined)
+          .then(({ products: remoteProducts, sha }) => {
+            setProducts(remoteProducts);
+            setCatalogSha(sha);
+          })
+          .catch((err) => {
+            console.warn("A usar catálogo local:", err);
+            setProducts(INITIAL_PRODUCTS);
+          });
+      }
     });
     return () => unsubscribe();
   }, []);
-
-  const seedSamplesToFirestore = useCallback(async (isAuto = false) => {
-    const db = getFirebaseDb();
-    if (!db) return;
-    setSaving(true);
-    setErrorMsg(null);
-    try {
-      for (const item of SAMPLE_PRODUCTS) {
-        const itemStatus = getProductStatus(item);
-        await addDoc(collection(db, "products"), {
-          nome: item.nome,
-          descricao: item.descricao,
-          preco: item.preco,
-          categoria: item.categoria,
-          url_imagem: item.url_imagem,
-          disponivel: itemStatus === "Disponível",
-          estado: itemStatus,
-          criado_em: item.criado_em || new Date().toISOString(),
-        });
-      }
-      setFeedback(
-        isAuto
-          ? "Catálogo inicial importado automaticamente para o Firestore. Já pode editar ou apagar qualquer peça."
-          : "Catálogo inicial importado para a base de dados."
-      );
-    } catch (err) {
-      setErrorMsg(
-        err instanceof Error ? err.message : "Erro ao importar catálogo inicial."
-      );
-    } finally {
-      setSaving(false);
-    }
-  }, []);
-
-  useEffect(() => {
-    if (!user) return;
-    const db = getFirebaseDb();
-    if (!db) return;
-
-    setLoadingProducts(true);
-    setErrorMsg(null);
-
-    const unsubscribe = onSnapshot(
-      collection(db, "products"),
-      (snap) => {
-        if (snap.empty && !didAutoSeedRef.current) {
-          didAutoSeedRef.current = true;
-          seedSamplesToFirestore(true);
-          return;
-        }
-
-        const items: Product[] = snap.docs.map((d) => {
-          const data = d.data();
-          const disponivel = Boolean(data.disponivel ?? true);
-          const itemEstado = data.estado as ProductStatus | undefined;
-          return {
-            id: d.id,
-            nome: String(data.nome || ""),
-            descricao: String(data.descricao || ""),
-            preco: String(data.preco || "Sob consulta"),
-            categoria: (data.categoria as ProductCategory) || "Bebé & Infantil",
-            url_imagem: String(data.url_imagem || ""),
-            disponivel,
-            estado: itemEstado,
-            criado_em: data.criado_em || "",
-          };
-        });
-        items.sort((a, b) =>
-          String(b.criado_em).localeCompare(String(a.criado_em))
-        );
-        setProducts(items);
-        setLoadingProducts(false);
-      },
-      (err) => {
-        setErrorMsg(`Erro ao carregar produtos: ${err.message}`);
-        setLoadingProducts(false);
-      }
-    );
-
-    return () => unsubscribe();
-  }, [user, seedSamplesToFirestore]);
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -204,40 +149,56 @@ export default function AdminPage() {
     }
   };
 
+  const handleSaveToken = (e: React.FormEvent) => {
+    e.preventDefault();
+    const trimmed = tokenInput.trim();
+    if (!trimmed) return;
+    setStoredGitHubToken(trimmed);
+    setGithubToken(trimmed);
+    setTokenInput("");
+    setShowTokenPrompt(false);
+    setFeedback("Token do GitHub guardado no navegador.");
+    syncFromGitHub(trimmed);
+  };
+
+  const handleClearToken = () => {
+    clearStoredGitHubToken();
+    setGithubToken("");
+    setTokenInput("");
+    setFeedback("Token do GitHub removido deste navegador.");
+  };
+
+  const ensureGitHubToken = (): string | null => {
+    const current = githubToken || getStoredGitHubToken();
+    if (!current) {
+      setShowTokenPrompt(true);
+      setErrorMsg(
+        "Introduza o seu GitHub Personal Access Token (com permissão Contents: Read and write no repositório belart-site) para guardar alterações."
+      );
+      window.scrollTo({ top: 0, behavior: "smooth" });
+      return null;
+    }
+    return current;
+  };
+
   const handleImageSelect = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
 
-    setUploadingImage(true);
+    setCompressing(true);
     setErrorMsg(null);
     try {
       const base64 = await compressImageToBase64(file);
-      const kb = Math.round(getBase64ByteLength(base64) / 1024);
-      const storage = getFirebaseStorage();
-
-      if (storage) {
-        try {
-          const blob = dataUrlToBlob(base64);
-          const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, "_");
-          const storageRef = ref(storage, `products/${Date.now()}-${safeName}`);
-          await uploadBytes(storageRef, blob, { contentType: "image/jpeg" });
-          const downloadUrl = await getDownloadURL(storageRef);
-          setUrlImagem(downloadUrl);
-          setImageInfo(`Firebase Storage (${kb} KB)`);
-          return;
-        } catch {
-          // Fallback to Base64 in Firestore if Storage is unavailable/unconfigured
-        }
-      }
-
+      const bytes = getBase64ByteLength(base64);
+      setPendingBase64Image(base64);
       setUrlImagem(base64);
-      setImageInfo(`Otimizada no browser (${kb} KB)`);
+      setImageSizeKb(Math.round(bytes / 1024));
     } catch (err) {
       setErrorMsg(
         err instanceof Error ? err.message : "Erro ao processar a fotografia."
       );
     } finally {
-      setUploadingImage(false);
+      setCompressing(false);
     }
   };
 
@@ -247,9 +208,10 @@ export default function AdminPage() {
     setCategoria("Bebé & Infantil");
     setPreco("");
     setDescricao("");
-    setEstado("Disponível");
+    setDisponivel(true);
     setUrlImagem("");
-    setImageInfo(null);
+    setPendingBase64Image(null);
+    setImageSizeKb(null);
   };
 
   const handleSaveProduct = async (e: React.FormEvent) => {
@@ -257,13 +219,10 @@ export default function AdminPage() {
     setFeedback(null);
     setErrorMsg(null);
 
-    const db = getFirebaseDb();
-    if (!db) {
-      setErrorMsg("Firestore não está inicializado.");
-      return;
-    }
+    const token = ensureGitHubToken();
+    if (!token) return;
 
-    if (!nome.trim() || !urlImagem) {
+    if (!nome.trim() || (!urlImagem && !pendingBase64Image)) {
       setErrorMsg(
         "Por favor preencha o nome da peça e selecione uma fotografia."
       );
@@ -272,32 +231,74 @@ export default function AdminPage() {
 
     setSaving(true);
     try {
-      const payload = {
-        nome: nome.trim(),
-        categoria,
-        preco: preco.trim() || "Sob consulta",
-        descricao: descricao.trim(),
-        disponivel: estado === "Disponível",
-        estado,
-        url_imagem: urlImagem,
-      };
+      // 1. Always fetch latest catalog.json + sha from GitHub first
+      const { products: latestProducts, sha } = await fetchCatalogFromGitHub(
+        token
+      );
+
+      // 2. Upload new photo if selected
+      let finalImageUrl = urlImagem;
+      if (pendingBase64Image) {
+        const filename = slugifyFilename(nome.trim());
+        finalImageUrl = await uploadImageToGitHub(
+          token,
+          filename,
+          pendingBase64Image
+        );
+      }
+
+      let updatedList: Product[];
+      let commitMessage: string;
 
       if (editingId) {
-        await updateDoc(doc(db, "products", editingId), payload);
-        setFeedback("Peça atualizada com sucesso.");
+        updatedList = latestProducts.map((item) =>
+          item.id === editingId
+            ? {
+                ...item,
+                nome: nome.trim(),
+                categoria,
+                preco: preco.trim() || "Sob consulta",
+                descricao: descricao.trim(),
+                disponivel,
+                url_imagem: finalImageUrl,
+              }
+            : item
+        );
+        commitMessage = `Atualizar peça: ${nome.trim()}`;
       } else {
-        await addDoc(collection(db, "products"), {
-          ...payload,
+        const newProduct: Product = {
+          id: `peca-${Date.now()}`,
+          nome: nome.trim(),
+          categoria,
+          preco: preco.trim() || "Sob consulta",
+          descricao: descricao.trim(),
+          disponivel,
+          url_imagem: finalImageUrl,
           criado_em: new Date().toISOString(),
-        });
-        setFeedback("Nova peça adicionada ao catálogo.");
+        };
+        updatedList = [newProduct, ...latestProducts];
+        commitMessage = `Adicionar peça: ${nome.trim()}`;
       }
+
+      const newSha = await saveCatalogToGitHub(
+        token,
+        updatedList,
+        commitMessage,
+        sha
+      );
+      setProducts(updatedList);
+      setCatalogSha(newSha);
       resetForm();
+      setFeedback(
+        `${
+          editingId ? "Peça atualizada" : "Nova peça adicionada"
+        } e enviada para o GitHub! O Cloudflare vai publicar a alteração automaticamente dentro de 1 a 2 minutos.`
+      );
     } catch (err) {
       setErrorMsg(
         err instanceof Error
-          ? `Erro ao guardar peça: ${err.message}`
-          : "Erro ao guardar no Firestore."
+          ? err.message
+          : "Erro ao guardar alterações no GitHub."
       );
     } finally {
       setSaving(false);
@@ -310,32 +311,44 @@ export default function AdminPage() {
     setCategoria(product.categoria);
     setPreco(product.preco);
     setDescricao(product.descricao);
-    setEstado(getProductStatus(product));
+    setDisponivel(product.disponivel);
     setUrlImagem(product.url_imagem);
-    setImageInfo(
-      product.url_imagem.startsWith("data:")
-        ? `${Math.round(getBase64ByteLength(product.url_imagem) / 1024)} KB`
-        : "Imagem atual"
-    );
+    setPendingBase64Image(null);
+    setImageSizeKb(null);
     window.scrollTo({ top: 0, behavior: "smooth" });
   };
 
-  const handleChangeStatus = async (
-    product: Product,
-    newStatus: ProductStatus
-  ) => {
-    const db = getFirebaseDb();
-    if (!db) return;
+  const handleToggleDisponivel = async (product: Product) => {
+    setFeedback(null);
     setErrorMsg(null);
+    const token = ensureGitHubToken();
+    if (!token) return;
+
+    setSaving(true);
     try {
-      await updateDoc(doc(db, "products", product.id), {
-        estado: newStatus,
-        disponivel: newStatus === "Disponível",
-      });
+      const { products: latestProducts, sha } = await fetchCatalogFromGitHub(
+        token
+      );
+      const updatedList = latestProducts.map((p) =>
+        p.id === product.id ? { ...p, disponivel: !p.disponivel } : p
+      );
+      const newSha = await saveCatalogToGitHub(
+        token,
+        updatedList,
+        `Alterar disponibilidade: ${product.nome}`,
+        sha
+      );
+      setProducts(updatedList);
+      setCatalogSha(newSha);
+      setFeedback(
+        `Disponibilidade de "${product.nome}" atualizada no GitHub.`
+      );
     } catch (err) {
       setErrorMsg(
-        err instanceof Error ? err.message : "Erro ao alterar estado."
+        err instanceof Error ? err.message : "Erro ao alterar disponibilidade."
       );
+    } finally {
+      setSaving(false);
     }
   };
 
@@ -345,16 +358,33 @@ export default function AdminPage() {
     ) {
       return;
     }
-    const db = getFirebaseDb();
-    if (!db) return;
+    setFeedback(null);
+    setErrorMsg(null);
+    const token = ensureGitHubToken();
+    if (!token) return;
+
+    setSaving(true);
     try {
-      await deleteDoc(doc(db, "products", product.id));
-      setFeedback(`"${product.nome}" apagada.`);
+      const { products: latestProducts, sha } = await fetchCatalogFromGitHub(
+        token
+      );
+      const updatedList = latestProducts.filter((p) => p.id !== product.id);
+      const newSha = await saveCatalogToGitHub(
+        token,
+        updatedList,
+        `Remover peça: ${product.nome}`,
+        sha
+      );
+      setProducts(updatedList);
+      setCatalogSha(newSha);
       if (editingId === product.id) resetForm();
+      setFeedback(`"${product.nome}" removida do catálogo no GitHub.`);
     } catch (err) {
       setErrorMsg(
         err instanceof Error ? err.message : "Erro ao apagar produto."
       );
+    } finally {
+      setSaving(false);
     }
   };
 
@@ -373,8 +403,8 @@ export default function AdminPage() {
           <div className="text-center">
             <img
               src="/logo.jpg"
-              alt="Bel'Art - Feito à mão com coração"
-              className="mx-auto mb-4 h-20 w-20 rounded-full border border-[#E3DDD3] object-cover shadow-sm"
+              alt="Logotipo Bel'Art"
+              className="mx-auto mb-3 h-16 w-16 rounded-full border border-[#E3DDD3] object-cover shadow-sm"
             />
             <span className="text-[10px] font-medium uppercase tracking-[0.3em] text-[#9B533C]">
               Área Reservada
@@ -458,11 +488,18 @@ export default function AdminPage() {
     <div className="min-h-screen bg-[#FAF6F2] text-[#2C2420]">
       <header className="border-b border-[#E3DDD3] bg-white/80 backdrop-blur-md">
         <div className="mx-auto flex max-w-6xl items-center justify-between px-6 py-4">
-          <div>
-            <span className="font-display text-xl text-[#2C2420]">
-              Bel&apos;Art · Administração
-            </span>
-            <p className="text-xs text-[#756C64]">{user.email}</p>
+          <div className="flex items-center gap-3">
+            <img
+              src="/logo.jpg"
+              alt="Logotipo Bel'Art"
+              className="h-10 w-10 rounded-full border border-[#E3DDD3] object-cover"
+            />
+            <div>
+              <span className="font-display text-xl text-[#2C2420]">
+                Bel&apos;Art · Administração
+              </span>
+              <p className="text-xs text-[#756C64]">{user.email}</p>
+            </div>
           </div>
 
           <div className="flex items-center gap-3">
@@ -486,9 +523,81 @@ export default function AdminPage() {
       </header>
 
       <main className="mx-auto max-w-6xl px-6 py-10">
+        {/* GitHub Token Status Bar */}
+        <div className="mb-6 rounded-2xl border border-[#E3DDD3] bg-white/80 p-4">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex items-center gap-2.5 text-sm">
+              <KeyRound className="h-4 w-4 text-[#9B533C]" />
+              <span>
+                Publicação direta via GitHub (<code>Granadovskin9/belart-site</code>):{" "}
+                <strong
+                  className={
+                    githubToken ? "text-[#2F5233]" : "text-[#9B533C]"
+                  }
+                >
+                  {githubToken ? "Token configurado" : "Token não configurado"}
+                </strong>
+              </span>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={() => syncFromGitHub(githubToken)}
+                disabled={loadingProducts}
+                className="inline-flex items-center gap-1.5 rounded-full border border-[#E3DDD3] px-3.5 py-1.5 text-xs font-medium text-[#2C2420] hover:bg-[#FAF6F2]"
+              >
+                <RefreshCw
+                  className={`h-3.5 w-3.5 ${
+                    loadingProducts ? "animate-spin" : ""
+                  }`}
+                />
+                <span>Sincronizar</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setShowTokenPrompt((prev) => !prev)}
+                className="rounded-full border border-[#E3DDD3] px-3.5 py-1.5 text-xs font-medium text-[#2C2420] hover:bg-[#F2DFDB]/50"
+              >
+                {githubToken ? "Alterar Token" : "Configurar Token"}
+              </button>
+              {githubToken && (
+                <button
+                  type="button"
+                  onClick={handleClearToken}
+                  className="rounded-full border border-red-200 px-3.5 py-1.5 text-xs font-medium text-red-700 hover:bg-red-50"
+                >
+                  Limpar Token
+                </button>
+              )}
+            </div>
+          </div>
+
+          {showTokenPrompt && (
+            <form
+              onSubmit={handleSaveToken}
+              className="mt-4 flex flex-col gap-3 border-t border-[#E3DDD3] pt-4 sm:flex-row sm:items-center"
+            >
+              <input
+                type="password"
+                value={tokenInput}
+                onChange={(e) => setTokenInput(e.target.value)}
+                placeholder="github_pat_... (permissão Contents: Read and write em belart-site)"
+                className="flex-1 rounded-xl border border-[#E3DDD3] bg-[#FAF6F2] px-3.5 py-2 text-sm focus:border-[#C87D6B] focus:outline-none"
+              />
+              <button
+                type="submit"
+                className="rounded-full bg-[#C87D6B] px-5 py-2 text-xs font-medium text-white hover:bg-[#B26756]"
+              >
+                Guardar no Navegador
+              </button>
+            </form>
+          )}
+        </div>
+
         {feedback && (
           <div className="mb-6 flex items-center gap-2 rounded-2xl border border-[#C87D6B]/40 bg-[#F2DFDB] px-4 py-3 text-sm text-[#2C2420]">
-            <CheckCircle2 className="h-4 w-4 text-[#9B533C]" />
+            <CheckCircle2 className="h-4 w-4 shrink-0 text-[#9B533C]" />
             <span>{feedback}</span>
           </div>
         )}
@@ -507,8 +616,8 @@ export default function AdminPage() {
                 {editingId ? "Editar Peça" : "Adicionar Nova Peça"}
               </h2>
               <p className="mt-1 text-xs text-[#756C64]">
-                As fotografias são otimizadas automaticamente e guardadas no
-                Firebase.
+                As fotografias são otimizadas no browser (máx. 800px) e enviadas
+                para <code>public/uploads/</code> no GitHub.
               </p>
 
               <form onSubmit={handleSaveProduct} className="mt-6 space-y-4">
@@ -517,10 +626,10 @@ export default function AdminPage() {
                     Fotografia da Peça
                   </label>
                   <label className="mt-2 flex cursor-pointer flex-col items-center justify-center rounded-2xl border-2 border-dashed border-[#E3DDD3] bg-[#FAF6F2] p-4 text-center transition-colors hover:border-[#C87D6B]">
-                    {uploadingImage ? (
+                    {compressing ? (
                       <div className="flex items-center gap-2 py-6 text-xs text-[#756C64]">
                         <Loader2 className="h-4 w-4 animate-spin" />
-                        <span>A preparar fotografia...</span>
+                        <span>A comprimir fotografia...</span>
                       </div>
                     ) : urlImagem ? (
                       <div className="w-full">
@@ -531,7 +640,7 @@ export default function AdminPage() {
                         />
                         <p className="mt-2 text-[11px] text-[#756C64]">
                           Toque para substituir fotografia
-                          {imageInfo && ` (${imageInfo})`}
+                          {imageSizeKb !== null && ` (${imageSizeKb} KB)`}
                         </p>
                       </div>
                     ) : (
@@ -616,29 +725,6 @@ export default function AdminPage() {
 
                 <div>
                   <label
-                    htmlFor="prod-estado"
-                    className="block text-xs font-medium uppercase tracking-[0.16em] text-[#2C2420]"
-                  >
-                    Disponibilidade
-                  </label>
-                  <select
-                    id="prod-estado"
-                    value={estado}
-                    onChange={(e) =>
-                      setEstado(e.target.value as ProductStatus)
-                    }
-                    className="mt-1.5 w-full rounded-xl border border-[#E3DDD3] bg-[#FAF6F2] px-3 py-2.5 text-sm focus:border-[#C87D6B] focus:outline-none"
-                  >
-                    {STATUS_OPTIONS.map((opt) => (
-                      <option key={opt} value={opt}>
-                        {opt}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-
-                <div>
-                  <label
                     htmlFor="prod-descricao"
                     className="block text-xs font-medium uppercase tracking-[0.16em] text-[#2C2420]"
                   >
@@ -654,10 +740,23 @@ export default function AdminPage() {
                   />
                 </div>
 
+                <label className="flex cursor-pointer items-center gap-3 rounded-xl border border-[#E3DDD3] bg-[#FAF6F2] px-3.5 py-2.5">
+                  <input
+                    type="checkbox"
+                    checked={disponivel}
+                    onChange={(e) => setDisponivel(e.target.checked)}
+                    className="h-4 w-4 accent-[#C87D6B]"
+                  />
+                  <span className="text-sm text-[#2C2420]">
+                    Peça disponível para entrega imediata (desmarcar para
+                    &ldquo;Por Encomenda&rdquo;)
+                  </span>
+                </label>
+
                 <div className="flex flex-wrap gap-3 pt-2">
                   <button
                     type="submit"
-                    disabled={saving || uploadingImage}
+                    disabled={saving || compressing}
                     className="inline-flex flex-1 items-center justify-center gap-2 rounded-full bg-[#C87D6B] px-5 py-2.5 text-sm font-medium text-white transition-colors hover:bg-[#B26756] disabled:opacity-60"
                   >
                     {saving ? (
@@ -689,24 +788,14 @@ export default function AdminPage() {
             <div className="flex flex-wrap items-center justify-between gap-4">
               <div>
                 <h2 className="font-display text-2xl text-[#2C2420]">
-                  Peças no Firestore ({products.length})
+                  Peças no Catálogo ({products.length})
                 </h2>
                 <p className="text-xs text-[#756C64]">
-                  Sincronização em tempo real com o catálogo público.
+                  {catalogSha
+                    ? "Sincronizado com o GitHub (src/data/catalog.json)."
+                    : "A mostrar o catálogo atual do projeto."}
                 </p>
               </div>
-
-              {products.length === 0 && !loadingProducts && (
-                <button
-                  type="button"
-                  onClick={() => seedSamplesToFirestore(false)}
-                  disabled={saving}
-                  className="inline-flex items-center gap-2 rounded-full border border-[#C87D6B] bg-[#F2DFDB]/60 px-4 py-2 text-xs font-medium text-[#2C2420] hover:bg-[#F2DFDB]"
-                >
-                  <Sparkles className="h-3.5 w-3.5 text-[#9B533C]" />
-                  <span>Importar catálogo inicial para a base de dados</span>
-                </button>
-              )}
             </div>
 
             {loadingProducts ? (
@@ -716,97 +805,77 @@ export default function AdminPage() {
             ) : products.length === 0 ? (
               <div className="mt-6 rounded-[2rem] border border-dashed border-[#E3DDD3] bg-white/50 p-10 text-center">
                 <p className="text-sm text-[#756C64]">
-                  Ainda não existem peças guardadas no Firestore. Adicione uma
-                  peça ao lado ou importe o catálogo inicial.
+                  Ainda não existem peças no catálogo. Adicione a primeira peça
+                  no formulário ao lado.
                 </p>
               </div>
             ) : (
               <div className="mt-6 space-y-4">
-                {products.map((product) => {
-                  const currentStatus = getProductStatus(product);
-                  return (
-                    <div
-                      key={product.id}
-                      className="flex flex-col gap-4 rounded-2xl border border-[#E3DDD3] bg-white/80 p-4 sm:flex-row sm:items-start"
-                    >
-                      <img
-                        src={product.url_imagem}
-                        alt={product.nome}
-                        className="h-24 w-24 shrink-0 rounded-xl border border-[#E3DDD3] object-cover"
-                      />
+                {products.map((product) => (
+                  <div
+                    key={product.id}
+                    className="flex flex-col gap-4 rounded-2xl border border-[#E3DDD3] bg-white/80 p-4 sm:flex-row sm:items-center"
+                  >
+                    <img
+                      src={product.url_imagem}
+                      alt={product.nome}
+                      className="h-24 w-24 shrink-0 rounded-xl border border-[#E3DDD3] object-cover"
+                    />
 
-                      <div className="min-w-0 flex-1">
-                        <div className="flex flex-wrap items-center gap-2">
-                          <span className="text-[10px] font-medium uppercase tracking-[0.2em] text-[#9B533C]">
-                            {product.categoria}
-                          </span>
-                          <span className="text-xs font-semibold text-[#2C2420]">
-                            · {product.preco}
-                          </span>
-                        </div>
+                    <div className="min-w-0 flex-1">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="text-[10px] font-medium uppercase tracking-[0.2em] text-[#9B533C]">
+                          {product.categoria}
+                        </span>
+                        <span className="text-xs font-semibold text-[#2C2420]">
+                          · {product.preco}
+                        </span>
+                      </div>
 
-                        <h3 className="font-display mt-1 truncate text-lg text-[#2C2420]">
-                          {product.nome}
-                        </h3>
+                      <h3 className="font-display mt-1 truncate text-lg text-[#2C2420]">
+                        {product.nome}
+                      </h3>
 
-                        <p className="mt-0.5 line-clamp-2 text-xs text-[#756C64]">
-                          {product.descricao}
-                        </p>
+                      <p className="mt-0.5 line-clamp-2 text-xs text-[#756C64]">
+                        {product.descricao}
+                      </p>
 
-                        {/* Alterar estado rápido */}
-                        <div className="mt-3 flex flex-wrap items-center gap-1.5">
-                          <span className="mr-1 text-[10px] font-medium uppercase tracking-[0.14em] text-[#756C64]">
-                            Estado:
-                          </span>
-                          {STATUS_OPTIONS.map((opt) => {
-                            const active = currentStatus === opt;
-                            const activeClass =
-                              opt === "Disponível"
-                                ? "bg-[#E4EDE4] text-[#2F5233] border-[#2F5233]/30"
-                                : opt === "Esgotado"
-                                ? "bg-[#E5E0DA] text-[#2C2420] border-[#2C2420]/30"
-                                : "bg-[#F2DFDB] text-[#7D4235] border-[#C87D6B]/40";
-                            return (
-                              <button
-                                key={opt}
-                                type="button"
-                                onClick={() => handleChangeStatus(product, opt)}
-                                className={`rounded-full border px-2.5 py-0.5 text-[11px] font-medium transition-colors ${
-                                  active
-                                    ? activeClass
-                                    : "border-[#E3DDD3] bg-[#FAF6F2] text-[#756C64] hover:text-[#2C2420]"
-                                }`}
-                              >
-                                {opt}
-                              </button>
-                            );
-                          })}
-                        </div>
+                      <div className="mt-3 flex flex-wrap items-center gap-2">
+                        <button
+                          type="button"
+                          disabled={saving}
+                          onClick={() => handleToggleDisponivel(product)}
+                          className={`rounded-full px-3 py-1 text-[11px] font-medium transition-colors ${
+                            product.disponivel
+                              ? "bg-[#E4EDE4] text-[#2F5233] hover:bg-[#d3e2d3]"
+                              : "bg-[#F2DFDB] text-[#7D4235] hover:bg-[#ead0ca]"
+                          }`}
+                        >
+                          {product.disponivel ? "Disponível" : "Por Encomenda"}
+                        </button>
 
-                        {/* Editar / Apagar */}
-                        <div className="mt-3 flex flex-wrap items-center gap-2">
-                          <button
-                            type="button"
-                            onClick={() => handleEdit(product)}
-                            className="inline-flex items-center gap-1 rounded-full border border-[#E3DDD3] px-3 py-1 text-[11px] font-medium text-[#2C2420] hover:bg-[#FAF6F2]"
-                          >
-                            <Edit3 className="h-3 w-3" />
-                            <span>Editar</span>
-                          </button>
+                        <button
+                          type="button"
+                          onClick={() => handleEdit(product)}
+                          className="inline-flex items-center gap-1 rounded-full border border-[#E3DDD3] px-3 py-1 text-[11px] font-medium text-[#2C2420] hover:bg-[#FAF6F2]"
+                        >
+                          <Edit3 className="h-3 w-3" />
+                          <span>Editar</span>
+                        </button>
 
-                          <button
-                            type="button"
-                            onClick={() => handleDelete(product)}
-                            className="inline-flex items-center gap-1 rounded-full border border-red-200 px-3 py-1 text-[11px] font-medium text-red-700 hover:bg-red-50"
-                          >
-                            <Trash2 className="h-3 w-3" />
-                            <span>Apagar</span>
-                          </button>
-                        </div>
+                        <button
+                          type="button"
+                          disabled={saving}
+                          onClick={() => handleDelete(product)}
+                          className="inline-flex items-center gap-1 rounded-full border border-red-200 px-3 py-1 text-[11px] font-medium text-red-700 hover:bg-red-50"
+                        >
+                          <Trash2 className="h-3 w-3" />
+                          <span>Apagar</span>
+                        </button>
                       </div>
                     </div>
-                  );
-                })}
+                  </div>
+                ))}
               </div>
             )}
           </section>
