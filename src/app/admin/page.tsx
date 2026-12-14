@@ -371,6 +371,11 @@ export default function AdminPage() {
       <div className="flex min-h-screen flex-col items-center justify-center bg-[#FAF6F2] px-6 py-12 text-[#2C2420]">
         <div className="w-full max-w-md rounded-[2rem] border border-[#E3DDD3] bg-white/80 p-8 shadow-sm">
           <div className="text-center">
+            <img
+              src="/logo.jpg"
+              alt="Bel'Art - Feito à mão com coração"
+              className="mx-auto mb-4 h-20 w-20 rounded-full border border-[#E3DDD3] object-cover shadow-sm"
+            />
             <span className="text-[10px] font-medium uppercase tracking-[0.3em] text-[#9B533C]">
               Área Reservada
             </span>

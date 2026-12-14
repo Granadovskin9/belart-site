@@ -5,6 +5,10 @@ export const metadata: Metadata = {
   title: "Bel'Art | Costura Artesanal por Anabela Correia · Gouveia",
   description:
     "Babetes, kits de muda, mochilas e sacos únicos, cosidos um a um por Anabela Correia em Gouveia. Tecidos macios, estampados cheios de histórias e peças feitas por encomenda.",
+  icons: {
+    icon: "/logo.jpg",
+    apple: "/logo.jpg",
+  },
 };
 
 export default function RootLayout({

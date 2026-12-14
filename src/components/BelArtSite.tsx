@@ -93,13 +93,20 @@ export default function BelArtSite() {
       {/* Fixed Header */}
       <header className="fixed inset-x-0 top-0 z-40 border-b border-[#E3DDD3]/80 bg-[#FAF6F2]/90 backdrop-blur-md transition-colors duration-300">
         <div className="mx-auto flex max-w-6xl items-center justify-between px-6 py-4">
-          <a href="#top" className="group flex flex-col">
-            <span className="font-display text-xl tracking-tight text-[#2C2420]">
-              Bel&apos;Art
-            </span>
-            <span className="mt-0.5 text-[9px] uppercase tracking-[0.3em] text-[#756C64]">
-              por Anabela Correia
-            </span>
+          <a href="#top" className="group flex items-center gap-3">
+            <img
+              src="/logo.jpg"
+              alt="Bel'Art - Feito à mão com coração"
+              className="h-11 w-11 rounded-full border border-[#E3DDD3] object-cover shadow-sm"
+            />
+            <div className="flex flex-col">
+              <span className="font-display text-xl leading-none tracking-tight text-[#2C2420]">
+                Bel&apos;Art
+              </span>
+              <span className="mt-1 text-[9px] uppercase tracking-[0.3em] text-[#756C64]">
+                por Anabela Correia
+              </span>
+            </div>
           </a>
 
           <nav className="hidden items-center gap-8 md:flex">
@@ -630,11 +637,20 @@ export default function BelArtSite() {
         <div className="mx-auto max-w-6xl px-6">
           <div className="grid grid-cols-1 gap-10 md:grid-cols-12">
             <div className="md:col-span-5">
-              <div className="font-display text-xl text-[#2C2420]">
-                Bel&apos;Art
-              </div>
-              <div className="mt-0.5 text-[9px] uppercase tracking-[0.3em] text-[#756C64]">
-                por Anabela Correia · Gouveia
+              <div className="flex items-center gap-3.5">
+                <img
+                  src="/logo.jpg"
+                  alt="Bel'Art - Feito à mão com coração"
+                  className="h-14 w-14 rounded-full border border-[#E3DDD3] object-cover shadow-sm"
+                />
+                <div>
+                  <div className="font-display text-xl text-[#2C2420]">
+                    Bel&apos;Art
+                  </div>
+                  <div className="mt-0.5 text-[9px] uppercase tracking-[0.3em] text-[#756C64]">
+                    por Anabela Correia · Gouveia
+                  </div>
+                </div>
               </div>
               <p className="mt-4 max-w-sm text-sm leading-relaxed text-[#5E544D]">
                 Costura artesanal de peças para bebés, crianças e para o dia a
