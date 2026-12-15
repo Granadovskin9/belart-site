@@ -46,10 +46,10 @@
     "id": "sample-2",
     "nome": "Kit Porta-Documentos e Bolsa de Muda",
     "descricao": "Para levar o essencial do bebé sem perder o fio à meada: um porta-documentos para o boletim e os papéis, e uma bolsa de muda para a fralda e a toalhita. Os tecidos são claros, com girafas, balões e pequenos detalhes, e a mistura de padrões faz com que cada kit fique diferente do anterior.",
-    "preco": "24€",
+    "preco": "30 Euros",
     "categoria": "Bebé & Infantil",
     "url_imagem": "/produtos/s1-r3c3.jpg",
-    "disponivel": false,
+    "disponivel": true,
     "criado_em": "2026-01-02T10:00:00.000Z",
     "galeria": [
       "/produtos/s1-r3c3.jpg",
