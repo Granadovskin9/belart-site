@@ -1,5 +1,15 @@
 [
   {
+    "id": "peca-1797372807277",
+    "nome": "Carteira e Porta Telemóvel",
+    "categoria": "Acessórios & Necessaires",
+    "preco": "12,5 Euros",
+    "descricao": "Carteira em tecido de algodão com fecho e alsa",
+    "disponivel": true,
+    "url_imagem": "/uploads/carteira-e-porta-telemovel-1797372805228.jpg",
+    "criado_em": "2026-12-15T22:13:27.277Z"
+  },
+  {
     "id": "sample-1",
     "nome": "Conjunto Babete com Folhos e Fralda de Pano",
     "descricao": "Um conjunto pensado para os dias de colo e de papas. O babete tem folhos à volta do rosto e um fecho suave; a fralda de pano acompanha-o no mesmo tecido, para limpar, cobrir ou guardar na mala. Os estampados alternam entre coelhinhos e ovelhinhas de óculos, em tons de rosa, azul e verde-menta.",
