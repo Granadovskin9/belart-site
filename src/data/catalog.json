@@ -1,5 +1,15 @@
 [
   {
+    "id": "peca-1797373061873",
+    "nome": "Fralda de pano",
+    "categoria": "Bebé & Infantil",
+    "preco": "15 Euros",
+    "descricao": "Fralda de pano com folho e desenho aplicado á mão",
+    "disponivel": true,
+    "url_imagem": "/uploads/fralda-de-pano-1797373060015.jpg",
+    "criado_em": "2026-12-15T22:17:41.873Z"
+  },
+  {
     "id": "peca-1797372807277",
     "nome": "Carteira e Porta Telemóvel",
     "categoria": "Acessórios & Necessaires",
