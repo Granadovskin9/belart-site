@@ -79,22 +79,37 @@ export default function AdminPage() {
   const [compressing, setCompressing] = useState(false);
   const [saving, setSaving] = useState(false);
 
-  const syncFromGitHub = useCallback(async (token?: string) => {
-    setLoadingProducts(true);
-    setErrorMsg(null);
-    try {
-      const { products: remoteProducts, sha } = await fetchCatalogFromGitHub(
-        token || undefined
-      );
-      setProducts(remoteProducts);
-      setCatalogSha(sha);
-    } catch (err) {
-      console.warn("A usar catálogo local:", err);
-      setProducts(INITIAL_PRODUCTS);
-    } finally {
-      setLoadingProducts(false);
-    }
-  }, []);
+  const syncFromGitHub = useCallback(
+    async (token?: string, showNotice = false) => {
+      setLoadingProducts(true);
+      setErrorMsg(null);
+      if (showNotice) setFeedback(null);
+      try {
+        const { products: remoteProducts, sha } = await fetchCatalogFromGitHub(
+          token || undefined
+        );
+        setProducts(remoteProducts);
+        setCatalogSha(sha);
+        if (showNotice) {
+          setFeedback("Catálogo sincronizado com o GitHub (branch main).");
+        }
+      } catch (err) {
+        if (showNotice) {
+          setErrorMsg(
+            err instanceof Error
+              ? err.message
+              : "Erro ao sincronizar catálogo com o GitHub."
+          );
+        } else {
+          console.warn("A usar catálogo local:", err);
+          setProducts(INITIAL_PRODUCTS);
+        }
+      } finally {
+        setLoadingProducts(false);
+      }
+    },
+    []
+  );
 
   useEffect(() => {
     const auth = getFirebaseAuth();
@@ -231,10 +246,8 @@ export default function AdminPage() {
 
     setSaving(true);
     try {
-      // 1. Always fetch latest catalog.json + sha from GitHub first
-      const { products: latestProducts, sha } = await fetchCatalogFromGitHub(
-        token
-      );
+      // 1. Always fetch latest catalog.json from GitHub first
+      const { products: latestProducts } = await fetchCatalogFromGitHub(token);
 
       // 2. Upload new photo if selected
       let finalImageUrl = urlImagem;
@@ -283,8 +296,7 @@ export default function AdminPage() {
       const newSha = await saveCatalogToGitHub(
         token,
         updatedList,
-        commitMessage,
-        sha
+        commitMessage
       );
       setProducts(updatedList);
       setCatalogSha(newSha);
@@ -292,14 +304,16 @@ export default function AdminPage() {
       setFeedback(
         `${
           editingId ? "Peça atualizada" : "Nova peça adicionada"
-        } e enviada para o GitHub! O Cloudflare vai publicar a alteração automaticamente dentro de 1 a 2 minutos.`
+        } e enviada para o GitHub! O site atualiza em ~1 minuto após o deploy da Cloudflare.`
       );
+      window.scrollTo({ top: 0, behavior: "smooth" });
     } catch (err) {
       setErrorMsg(
         err instanceof Error
           ? err.message
           : "Erro ao guardar alterações no GitHub."
       );
+      window.scrollTo({ top: 0, behavior: "smooth" });
     } finally {
       setSaving(false);
     }
@@ -326,7 +340,7 @@ export default function AdminPage() {
 
     setSaving(true);
     try {
-      const { products: latestProducts, sha } = await fetchCatalogFromGitHub(
+      const { products: latestProducts } = await fetchCatalogFromGitHub(
         token
       );
       const updatedList = latestProducts.map((p) =>
@@ -335,18 +349,19 @@ export default function AdminPage() {
       const newSha = await saveCatalogToGitHub(
         token,
         updatedList,
-        `Alterar disponibilidade: ${product.nome}`,
-        sha
+        `Alterar disponibilidade: ${product.nome}`
       );
       setProducts(updatedList);
       setCatalogSha(newSha);
       setFeedback(
-        `Disponibilidade de "${product.nome}" atualizada no GitHub.`
+        `Disponibilidade de "${product.nome}" atualizada no GitHub. O site atualiza em ~1 minuto após o deploy da Cloudflare.`
       );
+      window.scrollTo({ top: 0, behavior: "smooth" });
     } catch (err) {
       setErrorMsg(
         err instanceof Error ? err.message : "Erro ao alterar disponibilidade."
       );
+      window.scrollTo({ top: 0, behavior: "smooth" });
     } finally {
       setSaving(false);
     }
@@ -365,24 +380,27 @@ export default function AdminPage() {
 
     setSaving(true);
     try {
-      const { products: latestProducts, sha } = await fetchCatalogFromGitHub(
+      const { products: latestProducts } = await fetchCatalogFromGitHub(
         token
       );
       const updatedList = latestProducts.filter((p) => p.id !== product.id);
       const newSha = await saveCatalogToGitHub(
         token,
         updatedList,
-        `Remover peça: ${product.nome}`,
-        sha
+        `Remover peça: ${product.nome}`
       );
       setProducts(updatedList);
       setCatalogSha(newSha);
       if (editingId === product.id) resetForm();
-      setFeedback(`"${product.nome}" removida do catálogo no GitHub.`);
+      setFeedback(
+        `"${product.nome}" removida do catálogo no GitHub. O site atualiza em ~1 minuto após o deploy da Cloudflare.`
+      );
+      window.scrollTo({ top: 0, behavior: "smooth" });
     } catch (err) {
       setErrorMsg(
         err instanceof Error ? err.message : "Erro ao apagar produto."
       );
+      window.scrollTo({ top: 0, behavior: "smooth" });
     } finally {
       setSaving(false);
     }
@@ -543,7 +561,7 @@ export default function AdminPage() {
             <div className="flex flex-wrap items-center gap-2">
               <button
                 type="button"
-                onClick={() => syncFromGitHub(githubToken)}
+                onClick={() => syncFromGitHub(githubToken, true)}
                 disabled={loadingProducts}
                 className="inline-flex items-center gap-1.5 rounded-full border border-[#E3DDD3] px-3.5 py-1.5 text-xs font-medium text-[#2C2420] hover:bg-[#FAF6F2]"
               >

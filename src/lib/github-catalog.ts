@@ -69,8 +69,9 @@ export async function fetchCatalogFromGitHub(
 
   if (!res.ok) {
     const errBody = await res.json().catch(() => ({}));
+    const detail = errBody.message ? `: ${errBody.message}` : "";
     throw new Error(
-      errBody.message || `Erro ao ler catálogo no GitHub (${res.status}).`
+      `Erro ao ler catálogo no GitHub (HTTP ${res.status}${detail}).`
     );
   }
 
@@ -115,9 +116,9 @@ export async function uploadImageToGitHub(
 
   if (!res.ok) {
     const errBody = await res.json().catch(() => ({}));
+    const detail = errBody.message ? `: ${errBody.message}` : "";
     throw new Error(
-      errBody.message ||
-        `Erro ao enviar imagem para o GitHub (${res.status}). Verifique as permissões do token.`
+      `Erro ao enviar imagem para o GitHub (HTTP ${res.status}${detail}).`
     );
   }
 
@@ -127,14 +128,10 @@ export async function uploadImageToGitHub(
 export async function saveCatalogToGitHub(
   token: string,
   products: Product[],
-  commitMessage: string,
-  knownSha?: string
+  commitMessage: string
 ): Promise<string> {
-  let sha = knownSha;
-  if (!sha) {
-    const latest = await fetchCatalogFromGitHub(token);
-    sha = latest.sha;
-  }
+  const latest = await fetchCatalogFromGitHub(token);
+  const sha = latest.sha;
 
   const jsonString = `${JSON.stringify(products, null, 2)}\n`;
   const url = `https://api.github.com/repos/${GITHUB_OWNER}/${GITHUB_REPO}/contents/${CATALOG_PATH}`;
@@ -152,9 +149,9 @@ export async function saveCatalogToGitHub(
 
   if (!res.ok) {
     const errBody = await res.json().catch(() => ({}));
+    const detail = errBody.message ? `: ${errBody.message}` : "";
     throw new Error(
-      errBody.message ||
-        `Erro ao atualizar catalog.json no GitHub (${res.status}).`
+      `Erro ao atualizar catalog.json no GitHub (HTTP ${res.status}${detail}).`
     );
   }
 
