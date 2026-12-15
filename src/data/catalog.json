@@ -129,10 +129,10 @@
     "id": "sample-7",
     "nome": "Bota e Saco de Natal Artesanal",
     "descricao": "A coleção de Natal junta a bota para pendurar e o saco para guardar as surpresas. Gnomos de barba branca, Pai Natal e tecidos em tons de vermelho, bege e azul — peças que se guardam de ano para ano.",
-    "preco": "22€",
+    "preco": "10 Euros",
     "categoria": "Coleções Sazonais",
     "url_imagem": "/produtos/s2-r1c1.jpg",
-    "disponivel": false,
+    "disponivel": true,
     "criado_em": "2026-01-07T10:00:00.000Z",
     "galeria": [
       "/produtos/s2-r1c1.jpg",
