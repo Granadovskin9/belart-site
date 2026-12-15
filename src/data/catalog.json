@@ -84,28 +84,6 @@
     ]
   },
   {
-    "id": "sample-4",
-    "nome": "Mala Tote Bag e Bolsa Tiracolo",
-    "descricao": "Duas peças que se completam: a mala tote, espaçosa e leve, para o dia a dia, e a bolsa pequena a tiracolo para o telemóvel e as chaves. As ilustrações — uma menina com guarda-chuva, um gatinho de olhos grandes — transformam tecidos simples em peças com história.",
-    "preco": "Sob consulta",
-    "categoria": "Malas & Mochilas",
-    "url_imagem": "/produtos/s3-r3c2.jpg",
-    "disponivel": false,
-    "criado_em": "2026-01-04T10:00:00.000Z",
-    "galeria": [
-      "/produtos/s3-r3c2.jpg",
-      "/produtos/s3-r2c2.jpg",
-      "/produtos/s2-r3c3.jpg",
-      "/produtos/s2-r1c3.jpg"
-    ],
-    "detalhes": [
-      "Mala tote ampla, com asas de tecido",
-      "Bolsa pequena a tiracolo para o telemóvel",
-      "Ilustrações de menina com guarda-chuva e gatinho",
-      "Feito à mão, por encomenda"
-    ]
-  },
-  {
     "id": "sample-5",
     "nome": "Necessaire e Estojo Ilustrado",
     "descricao": "Pequenos, práticos e cheios de personalidade: necessaires e estojos com fecho para guardar lápis, cremes, chupetas ou tudo o que não pode andar solto na mala. Cada um leva o seu estampado, por isso há sempre um para cada gosto.",
