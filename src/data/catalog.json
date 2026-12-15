@@ -67,10 +67,10 @@
     "id": "sample-3",
     "nome": "Mochila Infantil Ilustrada",
     "descricao": "Uma mochila pequena para as primeiras saídas — para a creche, para casa dos avós ou para levar os tesouros preferidos. As ilustrações de meninas e amigos dão cor ao tecido e o formato compacto assenta bem em costas pequenas.",
-    "preco": "28€",
+    "preco": "25 Euros",
     "categoria": "Malas & Mochilas",
     "url_imagem": "/produtos/s3-r2c1.jpg",
-    "disponivel": false,
+    "disponivel": true,
     "criado_em": "2026-01-03T10:00:00.000Z",
     "galeria": [
       "/produtos/s3-r2c1.jpg",
