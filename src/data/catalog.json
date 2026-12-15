@@ -1,5 +1,15 @@
 [
   {
+    "id": "peca-1797368295572",
+    "nome": "teste",
+    "categoria": "Acessórios & Necessaires",
+    "preco": "2€",
+    "descricao": "teste",
+    "disponivel": false,
+    "url_imagem": "/uploads/teste-1797368293763.jpg",
+    "criado_em": "2026-12-15T20:58:15.572Z"
+  },
+  {
     "id": "sample-1",
     "nome": "Conjunto Babete com Folhos e Fralda de Pano",
     "descricao": "Um conjunto pensado para os dias de colo e de papas. O babete tem folhos à volta do rosto e um fecho suave; a fralda de pano acompanha-o no mesmo tecido, para limpar, cobrir ou guardar na mala. Os estampados alternam entre coelhinhos e ovelhinhas de óculos, em tons de rosa, azul e verde-menta.",
